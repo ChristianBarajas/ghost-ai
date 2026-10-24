@@ -137,6 +137,11 @@ class TaskResponse(BaseModel):
     skill: Optional[str] = None
     result: Optional[Any] = None
     error: Optional[str] = None
+
+    failure_type: Optional[str] = None
+    failure_reason: Optional[str] = None
+    should_revise_skill: bool = False
+
     created_at: Optional[str] = None
     completed_at: Optional[str] = None
 

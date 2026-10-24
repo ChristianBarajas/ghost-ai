@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from ghost.models.action import Action
+from ghost.memory.failure import diagnose_task_failure
 
 
 DB_PATH = Path("data/ghost.db")
@@ -274,30 +275,58 @@ def _task_row_to_dict(
         except json.JSONDecodeError:
             result = None
 
+    success = (
+        bool(
+            row["success"]
+        )
+        if row["success"]
+        is not None
+        else None
+    )
+
+    verified = (
+        bool(
+            row["verified"]
+        )
+        if row["verified"]
+        is not None
+        else None
+    )
+
+    diagnosis = diagnose_task_failure(
+        status=row["status"],
+        success=success,
+        verified=verified,
+        skill=row["skill"],
+        result=result,
+        error=row["error"],
+    )
+
     return {
         "task_id": row["id"],
         "status": row["status"],
         "query": row["query"],
         "provider": row["provider"],
-        "success": (
-            bool(
-                row["success"]
-            )
-            if row["success"]
-            is not None
-            else None
-        ),
-        "verified": (
-            bool(
-                row["verified"]
-            )
-            if row["verified"]
-            is not None
-            else None
-        ),
+        "success": success,
+        "verified": verified,
         "skill": row["skill"],
         "result": result,
         "error": row["error"],
+        "failure_type": (
+            diagnosis[
+                "failure_type"
+            ]
+        ),
+        "failure_reason": (
+            diagnosis[
+                "failure_reason"
+            ]
+        ),
+        "should_revise_skill": (
+            diagnosis[
+                "should_revise_skill"
+            ]
+        ),
         "created_at": (
             row["created_at"]
         ),
