@@ -5,7 +5,7 @@
     {
       "name": "query",
       "example_value": "best hardcore bands 2026",
-      "description": "Variable search query identified across demonstrations."
+      "description": "The search query to look up on the web."
     }
   ],
   "steps": [
