@@ -1,0 +1,29 @@
+{
+    "name": "update_job_application_status",
+    "description": "Update the status of an existing job application.",
+    "variables": [
+      {
+        "name": "company",
+        "example_value": "Meta",
+        "description": "The company associated with the application."
+      },
+      {
+        "name": "role",
+        "example_value": "Software Engineer",
+        "description": "The job role associated with the application."
+      },
+      {
+        "name": "status",
+        "example_value": "prescreen",
+        "description": "The new application status."
+      }
+    ],
+    "steps": [
+      {
+        "action_type": "update_job_application",
+        "target": "job_applications",
+        "value": null,
+        "url": null
+      }
+    ]
+  }

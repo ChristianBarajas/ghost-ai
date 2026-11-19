@@ -1,0 +1,62 @@
+{
+  "name": "track_job_application",
+  "description": "Record a job application that the user has submitted, including optional details when provided.",
+  "variables": [
+    {
+      "name": "company",
+      "example_value": "Meta",
+      "description": "The company the user applied to.",
+      "required": true
+    },
+    {
+      "name": "role",
+      "example_value": "Software Engineer",
+      "description": "The job title or role the user applied for.",
+      "required": true
+    },
+    {
+      "name": "location",
+      "example_value": "Los Angeles, CA",
+      "description": "The job location, if provided.",
+      "required": false
+    },
+    {
+      "name": "salary",
+      "example_value": "$120,000-$150,000",
+      "description": "The salary or compensation range, if provided.",
+      "required": false
+    },
+    {
+      "name": "source",
+      "example_value": "LinkedIn",
+      "description": "Where the job application came from, such as LinkedIn, Indeed, or a company careers page.",
+      "required": false
+    },
+    {
+      "name": "job_url",
+      "example_value": "https://example.com/jobs/software-engineer",
+      "description": "The job posting URL, if provided.",
+      "required": false
+    },
+    {
+      "name": "notes",
+      "example_value": "Recruiter reached out directly.",
+      "description": "Optional notes about the application.",
+      "required": false
+    },
+    {
+      "name": "applied_at",
+      "example_value": "2026-10-27",
+      "description": "The date the application was submitted, ideally in YYYY-MM-DD format.",
+      "required": false
+    }
+  ],
+  "steps": [
+    {
+      "action_type": "store_job_application",
+      "target": "job_applications",
+      "value": null,
+      "url": null
+    }
+  ]
+}

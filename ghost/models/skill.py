@@ -14,6 +14,7 @@ class SkillVariable(BaseModel):
     name: str
     example_value: str
     description: Optional[str] = None
+    required: bool = True
 
 
 class Skill(BaseModel):

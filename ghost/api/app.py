@@ -327,6 +327,14 @@ def provider_for_skill(
     if skill_name == "verify_project":
         return "project"
 
+    if skill_name in {
+        "track_job_application",
+        "update_job_application_status",
+        "list_job_applications",
+        "find_stale_job_applications",
+    }:
+        return "personal"
+
     return requested_provider
 
 
@@ -367,6 +375,9 @@ def get_missing_variables(
     missing = []
 
     for variable in skill.variables:
+        if not variable.required:
+            continue
+
         value = variables.get(
             variable.name
         )

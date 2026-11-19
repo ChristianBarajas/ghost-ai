@@ -65,6 +65,9 @@ def build_skill_catalog():
                     "example_value": (
                         variable.example_value
                     ),
+                    "required": (
+                        variable.required
+                    ),
                 }
                 for variable
                 in skill.variables
@@ -209,6 +212,10 @@ def route_request(
         in selected_skill[
             "variables"
         ]
+        if variable.get(
+            "required",
+            True,
+        )
     }
 
     missing_variables = [

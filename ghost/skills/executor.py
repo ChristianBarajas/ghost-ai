@@ -1,5 +1,8 @@
 from typing import Any, Dict
 
+from ghost.skills.job_applications import (
+    run_job_skill,
+)
 from ghost.skills.project_verifier import (
     verify_project,
 )
@@ -11,6 +14,14 @@ from ghost.skills.storage import load_skill
 
 PROJECT_SKILLS = {
     "verify_project",
+}
+
+
+JOB_SKILLS = {
+    "track_job_application",
+    "update_job_application_status",
+    "list_job_applications",
+    "find_stale_job_applications",
 }
 
 
@@ -96,6 +107,16 @@ def run_skill(
         )
 
         return run_project_skill(
+            skill.name,
+            variables,
+        )
+
+    if skill.name in JOB_SKILLS:
+        print(
+            "Executor: jobs"
+        )
+
+        return run_job_skill(
             skill.name,
             variables,
         )

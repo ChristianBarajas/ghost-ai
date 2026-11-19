@@ -1,0 +1,13 @@
+{
+    "name": "list_job_applications",
+    "description": "Show the user's stored job applications.",
+    "variables": [],
+    "steps": [
+      {
+        "action_type": "list_job_applications",
+        "target": "job_applications",
+        "value": null,
+        "url": null
+      }
+    ]
+  }
