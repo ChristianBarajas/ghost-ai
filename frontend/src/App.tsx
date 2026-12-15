@@ -65,12 +65,80 @@ function questionForVariable(
 }
 
 
+type ResultRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): ResultRecord | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as ResultRecord : null;
+}
+
+function displayValue(value: unknown): string {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+function readable(value: string): string {
+  return value.replace(/_/g, " ");
+}
+
+function ApplicationList({ items }: { items: unknown }) {
+  if (!Array.isArray(items)) return <p>Application details are unavailable.</p>;
+  const records = items.map(asRecord).filter((item): item is ResultRecord => item !== null);
+  if (!records.length) return <p>No applications found.</p>;
+  return <div className="application-list">{records.map((item, index) => (
+    <article className="application-card" key={displayValue(item.id) || index}>
+      <div className="application-top">
+        <div><h3>{displayValue(item.company) || "Unknown company"}</h3><p>{displayValue(item.role)}</p></div>
+        <span className="application-status">{readable(displayValue(item.status) || "Unknown")}</span>
+      </div>
+      <div className="application-meta">
+        {[ ["Applied", item.applied_at], ["Location", item.location], ["Salary", item.salary], ["Source", item.source], ["Days since application", item.age_days], ["Last recorded activity", item.last_recorded_activity], ["Days without recorded activity", item.inactive_days] ].map(([label, value]) => displayValue(value) ? <span key={String(label)}>{String(label)}: {displayValue(value)}</span> : null)}
+      </div>
+      {displayValue(item.notes) && <p className="application-notes">{displayValue(item.notes)}</p>}
+      {typeof item.job_url === "string" && /^https?:\/\//i.test(item.job_url) && <a className="source-link" href={item.job_url} target="_blank" rel="noreferrer">View job posting</a>}
+    </article>
+  ))}</div>;
+}
+
+function PersonalResult({ task }: { task: GhostTask }) {
+  const result = asRecord(task.result);
+  if (!result) return <p>Application data is unavailable.</p>;
+  if (task.skill === "analyze_job_applications") {
+    const statusCounts = asRecord(result.status_counts) || {};
+    const sources = asRecord(result.source_stats) || {};
+    return <>
+      <h2>Your job search overview</h2>
+      <p className="response-copy">Here's what your recorded applications tell us.</p>
+      <div className="personal-metrics">
+        {[["Applications", result.total_applications], ["Open", result.open_applications], ["Current interview status", result.interview_count], ["Recorded offers / accepted", result.offer_count]].map(([label, value]) => <div key={String(label)}><strong>{displayValue(value) || "—"}</strong><span>{String(label)}</span></div>)}
+      </div>
+      <h3>Status breakdown</h3>
+      <div className="status-breakdown">{Object.entries(statusCounts).map(([status, count]) => <div key={status}><span>{readable(status)}</span><strong>{displayValue(count)}</strong></div>)}</div>
+      <p className="response-copy">Status-based response proxy: {displayValue(result.response_rate) || "—"}% · Current interview-status share: {displayValue(result.interview_rate) || "—"}%.</p>
+      <p className="response-note">These metrics use current recorded statuses, not a complete history of recruiter replies or interviews.</p>
+      {Object.keys(sources).length > 0 && <><h3>Application sources</h3><div className="status-breakdown">{Object.entries(sources).map(([source, data]) => { const stats = asRecord(data); return <div key={source}><span>{source}</span><strong>{displayValue(stats?.applications)} applications · {displayValue(stats?.response_rate)}% status-based response proxy</strong></div>; })}</div></>}
+      <h3>Applications to review</h3>
+      <p className="response-note">New results use recorded application dates or status updates, with a 7-day review threshold. Older saved results may use application age only. Review before following up.</p>
+      <ApplicationList items={result.follow_up_candidates}/>
+    </>;
+  }
+  if (task.skill === "list_job_applications" || task.skill === "find_stale_job_applications") {
+    const stale = task.skill === "find_stale_job_applications";
+    return <><h2>{stale ? "Applications to review" : "Your job applications"}</h2><p className="response-copy">{stale ? `Review threshold: ${displayValue(result.days) || "14"} days. New results use recorded activity; older saved results may use application age. This does not establish recruiter silence.` : `${Array.isArray(result.applications) ? result.applications.length : "—"} recorded applications.`}</p><ApplicationList items={result.applications}/></>;
+  }
+  return <><h2>{task.skill === "track_job_application" ? "Application recorded" : "Application status updated"}</h2><ApplicationList items={[result]}/></>;
+}
+
+const personalSkills = new Set([
+  "track_job_application", "update_job_application_status", "list_job_applications",
+  "find_stale_job_applications", "analyze_job_applications",
+]);
+
 function App() {
   const [
     request,
     setRequest,
   ] = useState(
-    "What is reinforcement learning?",
+    "",
   );
 
   const [
@@ -401,6 +469,7 @@ function App() {
   function openHistoryTask(
     historyTask: GhostTask,
   ) {
+    if (isRunning) return;
     setTask(historyTask);
 
     setRoute(null);
@@ -476,82 +545,8 @@ function App() {
       </header>
 
 
-      <section className="presence-stage">
-        <aside className="awareness-panel">
-          <div className="micro-heading">
-            AWARENESS
-          </div>
+      <section className="presence-stage compact-presence">
 
-          <div className="awareness-list">
-            <div className="awareness-row">
-              <span>
-                BACKEND
-              </span>
-
-              <strong
-                className={
-                  backendOnline
-                    ? "good"
-                    : "bad"
-                }
-              >
-                {backendOnline
-                  ? "CONNECTED"
-                  : "OFFLINE"}
-              </strong>
-            </div>
-
-            <div className="awareness-row">
-              <span>
-                MEMORY
-              </span>
-
-              <strong>
-                {taskHistory.length}
-                {" "}
-                RUNS
-              </strong>
-            </div>
-
-            <div className="awareness-row">
-              <span>
-                VERIFIED
-              </span>
-
-              <strong className="good">
-                {verifiedRuns}
-              </strong>
-            </div>
-
-            <div className="awareness-row">
-              <span>
-                SKILLS
-              </span>
-
-              <strong>
-                {skills.length}
-              </strong>
-            </div>
-
-            <div className="awareness-row">
-              <span>
-                ROUTER
-              </span>
-
-              <strong className="good">
-                {backendOnline
-                  ? "LISTENING"
-                  : "DORMANT"}
-              </strong>
-            </div>
-          </div>
-
-          <div className="awareness-footer">
-            GHOST observes execution,
-            remembers outcomes, and selects
-            capabilities from learned behavior.
-          </div>
-        </aside>
 
 
         <section className="entity-stage">
@@ -606,103 +601,17 @@ function App() {
             </strong>
           </div>
 
-          <div className="entity-readout">
-            <div>
-              <span>
-                ACTIVE SKILL
-              </span>
-
-              <strong>
-                {route?.skill
-                  ?? selectedSkill?.name
-                  ?? "NONE"}
-              </strong>
-            </div>
-
-            <div>
-              <span>
-                CONFIDENCE
-              </span>
-
-              <strong>
-                {route
-                  ? `${Math.round(
-                    route.confidence
-                    * 100,
-                  )}%`
-                  : "--"}
-              </strong>
-            </div>
-
-            <div>
-              <span>
-                EXECUTION
-              </span>
-
-              <strong>
-                {isRunning
-                  ? "ACTIVE"
-                  : task
-                    ? task.status
-                      .toUpperCase()
-                    : "IDLE"}
-              </strong>
-            </div>
-          </div>
         </section>
 
 
-        <aside className="capability-panel">
-          <div className="micro-heading">
-            CAPABILITIES
-          </div>
 
-          <div className="capability-list">
-            {skills.map(
-              (skill) => (
-                <button
-                  key={skill.name}
-                  type="button"
-                  className={
-                    selectedSkill?.name
-                    === skill.name
-                      ? "capability-node active"
-                      : "capability-node"
-                  }
-                  onClick={() =>
-                    setSelectedSkill(
-                      skill,
-                    )
-                  }
-                >
-                  <span>
-                    <strong>
-                      {skill.name}
-                    </strong>
-
-                    <small>
-                      {skill.steps.length}
-                      {" "}
-                      steps //
-                      {" "}
-                      {skill.variables.length}
-                      {" "}
-                      inputs
-                    </small>
-                  </span>
-
-                  <span className="capability-dot" />
-                </button>
-              ),
-            )}
-          </div>
-        </aside>
       </section>
 
 
+      <h1 className="workspace-heading">What can I handle for you?</h1>
       <section className="command-deck">
         <div className="command-label">
-          DIRECTIVE
+          YOUR REQUEST
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -791,53 +700,6 @@ function App() {
           <span className="trace-step">
             VERIFYING
           </span>
-        </section>
-      )}
-
-
-      {route && (
-        <section className="route-strip">
-          <div>
-            <span>
-              ROUTE
-            </span>
-
-            <strong>
-              {route.skill}
-            </strong>
-          </div>
-
-          <div>
-            <span>
-              CONFIDENCE
-            </span>
-
-            <strong>
-              {Math.round(
-                route.confidence
-                * 100,
-              )}
-              %
-            </strong>
-          </div>
-
-          <div>
-            <span>
-              INPUTS
-            </span>
-
-            <strong>
-              {
-                Object.keys(
-                  route.variables,
-                ).length
-              }
-            </strong>
-          </div>
-
-          <p>
-            {route.reason}
-          </p>
         </section>
       )}
 
@@ -945,6 +807,20 @@ function App() {
       )}
 
 
+      {task && <section className="response-heading" aria-live="polite">
+        <div><span className="micro-label">YOUR REQUEST</span><p>{task.query}</p></div>
+        <div className="response-brand"><img src="/ghost-logo.png" alt=""/><strong>GHOST</strong><span className={task.verified ? "verification-tag good" : "verification-tag bad"}>{task.verified ? "VERIFIED" : task.success ? "NOT VERIFIED" : "FAILED"}</span></div>
+      </section>}
+      {task && task.success && task.result && personalSkills.has(task.skill ?? "") && (
+        <section className="data-panel personal-response"><PersonalResult task={task}/></section>
+      )}
+      {task && !task.success && task.result && !researchResult && !projectResult && (
+        <section className="alert-panel"><strong>Execution failed</strong><p>{task.error || "GHOST could not complete this request."}</p></section>
+      )}
+      {task && task.success && task.result && !researchResult && !projectResult && !personalSkills.has(task.skill ?? "") && (
+        <section className="data-panel personal-response"><h2>Task result</h2><pre className="raw-result">{JSON.stringify(task.result, null, 2)}</pre></section>
+      )}
+
       {task && researchResult && (
         <section className="data-panel">
           <div className="data-header">
@@ -961,14 +837,14 @@ function App() {
 
             <span
               className={
-                task.success
+                task.verified
                   ? "verification-tag good"
                   : "verification-tag bad"
               }
             >
-              {task.success
+              {task.verified
                 ? "VERIFIED"
-                : "FAILED"}
+                : "NOT VERIFIED"}
             </span>
           </div>
 
@@ -1168,14 +1044,225 @@ function App() {
 
           <div>
             <strong>
-              NO RESULT RETURNED
+              {task.success ? "TASK COMPLETED" : "NO RESULT RETURNED"}
             </strong>
 
             <p>
               {task.error
-                ?? "The selected skill completed without a usable result."}
+                ?? (task.success ? "The selected skill completed without additional result details." : "The selected skill did not return a usable result.")}
             </p>
           </div>
+        </section>
+      )}
+
+
+      <details className="technical-details">
+        <summary>Execution details &amp; memory <span>{verifiedRuns} verified / {taskHistory.length} loaded runs</span></summary>
+        <div className="technical-panels">        <aside className="awareness-panel">
+          <div className="micro-heading">
+            AWARENESS
+          </div>
+
+          <div className="awareness-list">
+            <div className="awareness-row">
+              <span>
+                BACKEND
+              </span>
+
+              <strong
+                className={
+                  backendOnline
+                    ? "good"
+                    : "bad"
+                }
+              >
+                {backendOnline
+                  ? "CONNECTED"
+                  : "OFFLINE"}
+              </strong>
+            </div>
+
+            <div className="awareness-row">
+              <span>
+                MEMORY
+              </span>
+
+              <strong>
+                {taskHistory.length}
+                {" "}
+                RUNS
+              </strong>
+            </div>
+
+            <div className="awareness-row">
+              <span>
+                VERIFIED
+              </span>
+
+              <strong className="good">
+                {verifiedRuns}
+              </strong>
+            </div>
+
+            <div className="awareness-row">
+              <span>
+                SKILLS
+              </span>
+
+              <strong>
+                {skills.length}
+              </strong>
+            </div>
+
+            <div className="awareness-row">
+              <span>
+                ROUTER
+              </span>
+
+              <strong className="good">
+                {backendOnline
+                  ? "LISTENING"
+                  : "DORMANT"}
+              </strong>
+            </div>
+          </div>
+
+          <div className="awareness-footer">
+            GHOST observes execution,
+            remembers outcomes, and selects
+            capabilities from learned behavior.
+          </div>
+        </aside>        <aside className="capability-panel">
+          <div className="micro-heading">
+            CAPABILITIES
+          </div>
+
+          <div className="capability-list">
+            {skills.map(
+              (skill) => (
+                <button
+                  key={skill.name}
+                  type="button"
+                  className={
+                    selectedSkill?.name
+                    === skill.name
+                      ? "capability-node active"
+                      : "capability-node"
+                  }
+                  onClick={() =>
+                    setSelectedSkill(
+                      skill,
+                    )
+                  }
+                >
+                  <span>
+                    <strong>
+                      {skill.name}
+                    </strong>
+
+                    <small>
+                      {skill.steps.length}
+                      {" "}
+                      steps //
+                      {" "}
+                      {skill.variables.length}
+                      {" "}
+                      inputs
+                    </small>
+                  </span>
+
+                  <span className="capability-dot" />
+                </button>
+              ),
+            )}
+          </div>
+        </aside></div>
+          <div className="entity-readout">
+            <div>
+              <span>
+                ACTIVE SKILL
+              </span>
+
+              <strong>
+                {route?.skill
+                  ?? selectedSkill?.name
+                  ?? "NONE"}
+              </strong>
+            </div>
+
+            <div>
+              <span>
+                CONFIDENCE
+              </span>
+
+              <strong>
+                {route
+                  ? `${Math.round(
+                    route.confidence
+                    * 100,
+                  )}%`
+                  : "--"}
+              </strong>
+            </div>
+
+            <div>
+              <span>
+                EXECUTION
+              </span>
+
+              <strong>
+                {isRunning
+                  ? "ACTIVE"
+                  : task
+                    ? task.status
+                      .toUpperCase()
+                    : "IDLE"}
+              </strong>
+            </div>
+          </div>
+      {route && (
+        <section className="route-strip">
+          <div>
+            <span>
+              ROUTE
+            </span>
+
+            <strong>
+              {route.skill}
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              CONFIDENCE
+            </span>
+
+            <strong>
+              {Math.round(
+                route.confidence
+                * 100,
+              )}
+              %
+            </strong>
+          </div>
+
+          <div>
+            <span>
+              INPUTS
+            </span>
+
+            <strong>
+              {
+                Object.keys(
+                  route.variables,
+                ).length
+              }
+            </strong>
+          </div>
+
+          <p>
+            {route.reason}
+          </p>
         </section>
       )}
 
@@ -1375,6 +1462,8 @@ function App() {
         </section>
       </section>
 
+
+      </details>
 
       <footer className="system-footer">
         <span>

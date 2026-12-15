@@ -332,6 +332,7 @@ def provider_for_skill(
         "update_job_application_status",
         "list_job_applications",
         "find_stale_job_applications",
+    "analyze_job_applications",
     }:
         return "personal"
 

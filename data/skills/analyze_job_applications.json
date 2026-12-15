@@ -1,0 +1,13 @@
+{
+  "name": "analyze_job_applications",
+  "description": "Analyze recorded job application history, including counts, current status metrics, source performance, and follow-up candidates based on recorded activity.",
+  "variables": [],
+  "steps": [
+    {
+      "action_type": "analyze_job_applications",
+      "target": "job_applications",
+      "value": null,
+      "url": null
+    }
+  ]
+}

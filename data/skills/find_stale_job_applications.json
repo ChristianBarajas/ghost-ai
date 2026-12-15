@@ -1,13 +1,13 @@
 {
-    "name": "find_stale_job_applications",
-    "description": "Find open job applications that are at least two weeks old and may need follow-up.",
-    "variables": [],
-    "steps": [
-      {
-        "action_type": "find_stale_job_applications",
-        "target": "job_applications",
-        "value": null,
-        "url": null
-      }
-    ]
-  }
+  "name": "find_stale_job_applications",
+  "description": "Find open job applications without recorded activity for at least 14 days that may need follow-up.",
+  "variables": [],
+  "steps": [
+    {
+      "action_type": "find_stale_job_applications",
+      "target": "job_applications",
+      "value": null,
+      "url": null
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from ghost.memory.database import get_connection
@@ -79,6 +79,71 @@ def _row_to_application(
     }
 
 
+def _application_date(
+    application: Dict[str, Any],
+) -> Optional[date]:
+    try:
+        return date.fromisoformat(
+            application["applied_at"]
+        )
+
+    except (
+        TypeError,
+        ValueError,
+    ):
+        return None
+
+
+def _application_age_days(
+    application: Dict[str, Any],
+) -> Optional[int]:
+    applied_date = _application_date(
+        application
+    )
+
+    if applied_date is None:
+        return None
+
+    return (
+        date.today()
+        - applied_date
+    ).days
+
+
+def _activity_date(application: Dict[str, Any]) -> Optional[date]:
+    """Latest recorded activity, not necessarily actual recruiter contact."""
+    applied = _application_date(application)
+    if _normalize_status(application["status"]) == "applied":
+        return applied
+    try:
+        updated = datetime.fromisoformat(application["updated_at"])
+        if updated.tzinfo is None:
+            updated = updated.replace(tzinfo=timezone.utc)
+        updated_date = updated.astimezone().date()
+    except (TypeError, ValueError, KeyError):
+        return applied
+    return max(applied, updated_date) if applied else updated_date
+
+
+def _review_candidates(applications, days):
+    candidates = []
+    for application in applications:
+        if _normalize_status(application["status"]) in CLOSED_STATUSES:
+            continue
+        activity = _activity_date(application)
+        if activity is None:
+            continue
+        inactive_days = (date.today() - activity).days
+        if inactive_days >= days:
+            candidates.append({
+                **application,
+                "age_days": _application_age_days(application),
+                "last_recorded_activity": activity.isoformat(),
+                "inactive_days": inactive_days,
+            })
+    return sorted(candidates, key=lambda item: item["inactive_days"], reverse=True)
+
+
 def track_application(
     company: str,
     role: str,
@@ -110,8 +175,12 @@ def track_application(
             "Role is required."
         )
 
-    if not applied_at:
+    if not applied_at or applied_at.strip().lower() == "today":
         applied_at = date.today().isoformat()
+    elif applied_at.strip().lower() == "yesterday":
+        applied_at = (date.today() - timedelta(days=1)).isoformat()
+    else:
+        applied_at = date.fromisoformat(applied_at.strip()).isoformat()
 
     normalized_status = _normalize_status(
         status
@@ -286,49 +355,213 @@ def find_stale_applications(
     days: int = 14,
 ) -> List[Dict[str, Any]]:
     """
-    Find open applications older than a threshold.
+    Find open applications without recent recorded activity.
     """
 
-    initialize_job_applications()
+    return _review_candidates(list_applications(), days)
 
-    cutoff = (
-        datetime.now().date()
-        - timedelta(
-            days=days
-        )
-    )
+
+def analyze_applications() -> Dict[
+    str,
+    Any,
+]:
+    """
+    Analyze the user's job application history.
+
+    Produces deterministic metrics that GHOST can
+    use to answer higher-level questions about the
+    user's job search.
+    """
 
     applications = list_applications()
 
-    stale = []
+    total = len(
+        applications
+    )
+
+    status_counts: Dict[
+        str,
+        int,
+    ] = {}
+
+    source_stats: Dict[
+        str,
+        Dict[str, Any],
+    ] = {}
+
+    open_count = 0
+    closed_count = 0
+    response_count = 0
+    interview_count = 0
+    offer_count = 0
 
     for application in applications:
-        status = application[
-            "status"
-        ]
+        status = _normalize_status(
+            application["status"]
+        )
+
+        status_counts[
+            status
+        ] = (
+            status_counts.get(
+                status,
+                0,
+            )
+            + 1
+        )
 
         if status in CLOSED_STATUSES:
-            continue
+            closed_count += 1
+        else:
+            open_count += 1
 
-        try:
-            applied_date = date.fromisoformat(
-                application[
-                    "applied_at"
-                ]
-            )
+        if status not in {
+            "applied",
+            "withdrawn",
+        }:
+            response_count += 1
 
-        except (
-            TypeError,
-            ValueError,
+        if (
+            "interview" in status
+            or "onsite" in status
         ):
-            continue
+            interview_count += 1
 
-        if applied_date <= cutoff:
-            stale.append(
-                application
-            )
+        if status in {
+            "offer",
+            "accepted",
+        }:
+            offer_count += 1
 
-    return stale
+        source = application.get(
+            "source"
+        )
+
+        if source:
+            if source not in source_stats:
+                source_stats[
+                    source
+                ] = {
+                    "applications": 0,
+                    "responses": 0,
+                }
+
+            source_stats[
+                source
+            ][
+                "applications"
+            ] += 1
+
+            if status not in {
+                "applied",
+                "withdrawn",
+            }:
+                source_stats[
+                    source
+                ][
+                    "responses"
+                ] += 1
+
+    for source_data in (
+        source_stats.values()
+    ):
+        application_count = (
+            source_data[
+                "applications"
+            ]
+        )
+
+        response_total = (
+            source_data[
+                "responses"
+            ]
+        )
+
+        source_data[
+            "response_rate"
+        ] = round(
+            (
+                response_total
+                / application_count
+                * 100
+            ),
+            1,
+        )
+
+    response_rate = 0.0
+    interview_rate = 0.0
+    offer_rate = 0.0
+
+    if total:
+        response_rate = round(
+            (
+                response_count
+                / total
+                * 100
+            ),
+            1,
+        )
+
+        interview_rate = round(
+            (
+                interview_count
+                / total
+                * 100
+            ),
+            1,
+        )
+
+        offer_rate = round(
+            (
+                offer_count
+                / total
+                * 100
+            ),
+            1,
+        )
+
+    stale_applications = _review_candidates(applications, 14)
+    follow_up_candidates = _review_candidates(applications, 7)
+
+    return {
+        "total_applications": total,
+        "open_applications": (
+            open_count
+        ),
+        "closed_applications": (
+            closed_count
+        ),
+        "response_count": (
+            response_count
+        ),
+        "response_rate": (
+            response_rate
+        ),
+        "interview_count": (
+            interview_count
+        ),
+        "interview_rate": (
+            interview_rate
+        ),
+        "offer_count": (
+            offer_count
+        ),
+        "offer_rate": (
+            offer_rate
+        ),
+        "status_counts": (
+            status_counts
+        ),
+        "source_stats": (
+            source_stats
+        ),
+        "stale_applications": (
+            stale_applications
+        ),
+        "follow_up_candidates": (
+            follow_up_candidates
+        ),
+    }
 
 
 def run_job_skill(
@@ -410,6 +643,14 @@ def run_job_skill(
                     days=14
                 ),
         }
+
+    elif (
+        skill_name
+        == "analyze_job_applications"
+    ):
+        result = (
+            analyze_applications()
+        )
 
     else:
         raise ValueError(
