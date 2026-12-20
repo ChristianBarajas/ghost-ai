@@ -1,0 +1,11 @@
+{
+  "name": "discover_job_applications",
+  "description": "Search Gmail for recent job application emails, interview invitations and potential recruiter responses. Returns up to 20 candidate messages from the past 90 days. Does not modify existing application records.",
+  "variables": [],
+  "steps": [
+    {
+      "action_type": "discover_job_emails",
+      "target": "gmail"
+    }
+  ]
+}

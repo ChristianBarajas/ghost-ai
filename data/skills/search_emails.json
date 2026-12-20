@@ -1,0 +1,19 @@
+{
+  "name": "search_emails",
+  "description": "Search the user's Gmail inbox for matching messages. Translate the request into Gmail search syntax, not a web search. Returns email metadata only.",
+  "variables": [
+    {
+      "name": "gmail_query",
+      "example_value": "from:linkedin.com newer_than:30d",
+      "description": "A valid Gmail search expression.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "action_type": "search_gmail",
+      "target": "gmail",
+      "value": "{{gmail_query}}"
+    }
+  ]
+}

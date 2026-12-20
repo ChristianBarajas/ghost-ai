@@ -99,7 +99,56 @@ function ApplicationList({ items }: { items: unknown }) {
   ))}</div>;
 }
 
+function GmailResult({ task }: { task: GhostTask }) {
+  const result = asRecord(task.result);
+  if (!result) return <p>Email results unavailable.</p>;
+
+  const emails = Array.isArray(result.emails)
+    ? result.emails.map(asRecord).filter(
+        (email): email is ResultRecord => email !== null
+      )
+    : null;
+
+  return <>
+    <h2>{task.skill === "discover_job_applications"
+      ? "Job-related emails"
+      : "Gmail search results"}</h2>
+    <p className="response-copy">
+      {displayValue(result.count)} matching messages retrieved.
+    </p>
+    {result.has_more === true && <p className="response-note">
+      More matching messages are available. This run is limited to 20.
+    </p>}
+    {task.skill === "discover_job_applications" &&
+      <p className="response-note">
+        Candidate emails from the last 90 days.
+        Review them before assigning application statuses.
+      </p>}
+    {emails === null ? <p className="response-note">
+      Email details are not retained in execution history.
+    </p> : emails.length === 0 ? <p>No matching emails found.</p> :
+      <div className="application-list">
+        {emails.map((email, index) =>
+          <article className="application-card"
+            key={displayValue(email.id) || index}>
+            <h3>{displayValue(email.subject)}</h3>
+            <p className="response-copy">{displayValue(email.sender)}</p>
+            <p className="response-note">{displayValue(email.date)}</p>
+          </article>
+        )}
+      </div>
+    }
+    <p className="response-note">
+      Read-only Gmail access. Email headers are not saved to GHOST memory.
+    </p>
+  </>;
+}
+
 function PersonalResult({ task }: { task: GhostTask }) {
+  if (task.provider === "gmail") {
+    return <GmailResult task={task}/>;
+  }
+
   const result = asRecord(task.result);
   if (!result) return <p>Application data is unavailable.</p>;
   if (task.skill === "analyze_job_applications") {
@@ -129,6 +178,7 @@ function PersonalResult({ task }: { task: GhostTask }) {
 }
 
 const personalSkills = new Set([
+  "search_emails", "discover_job_applications",
   "track_job_application", "update_job_application_status", "list_job_applications",
   "find_stale_job_applications", "analyze_job_applications",
 ]);

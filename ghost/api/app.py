@@ -14,6 +14,7 @@ from ghost.memory.database import (
     update_task_record,
 )
 from ghost.models.skill import Skill
+from ghost.skills.gmail import GMAIL_SKILLS
 from ghost.skills.executor import (
     run_skill as run_ghost_skill,
 )
@@ -253,6 +254,8 @@ def save_skill_execution(
     provider: str,
     variables: Dict[str, Any],
 ):
+    live_result = None
+
     task_id = create_task_record(
         display_query,
         provider,
@@ -283,6 +286,15 @@ def save_skill_execution(
         result = ghost_result.get(
             "result"
         )
+
+        if skill_name in GMAIL_SKILLS and result is not None:
+            live_result = result
+            result = {
+                "count": live_result["count"],
+                "limit": live_result["limit"],
+                "has_more": live_result["has_more"],
+                "headers_saved": False,
+            }
 
         update_task_record(
             task_id,
@@ -317,6 +329,9 @@ def save_skill_execution(
             detail="Task could not be loaded.",
         )
 
+    if live_result is not None and task.get("success"):
+        task["result"] = live_result
+
     return task
 
 
@@ -336,6 +351,9 @@ def provider_for_skill(
     }:
         return "personal"
 
+    if skill_name in GMAIL_SKILLS:
+        return "gmail"
+
     return requested_provider
 
 
@@ -349,6 +367,12 @@ def display_query_for_skill(
             "project_path",
             original_request,
         )
+
+    if skill_name == "search_emails":
+        return "Search Gmail"
+
+    if skill_name == "discover_job_applications":
+        return "Discover job-related emails"
 
     if "query" in variables:
         return str(

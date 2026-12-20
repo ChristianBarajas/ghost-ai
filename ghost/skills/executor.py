@@ -1,5 +1,9 @@
 from typing import Any, Dict
 
+from ghost.skills.gmail import (
+    GMAIL_SKILLS,
+    run_gmail_skill,
+)
 from ghost.skills.job_applications import (
     run_job_skill,
 )
@@ -111,6 +115,10 @@ def run_skill(
             skill.name,
             variables,
         )
+
+    if skill.name in GMAIL_SKILLS:
+        print("Executor: gmail")
+        return run_gmail_skill(skill.name, variables)
 
     if skill.name in JOB_SKILLS:
         print(
