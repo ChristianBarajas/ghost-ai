@@ -17,6 +17,14 @@ from ghost.skills.storage import (
 )
 
 
+NO_ROUTE_SKILLS = {
+    "unsupported_request",
+    "clarification_needed",
+}
+
+MIN_ROUTING_CONFIDENCE = 0.65
+
+
 class RouteDecision(BaseModel):
     skill: str
     confidence: float
@@ -119,15 +127,6 @@ def route_request(
         for skill in skills
     }
 
-    if (
-        skill_name
-        not in available_skills
-    ):
-        raise ValueError(
-            f"GHOST AI selected unknown skill: "
-            f"{skill_name}"
-        )
-
     confidence = raw_decision.get(
         "confidence",
         0.0,
@@ -149,6 +148,48 @@ def route_request(
         raise ValueError(
             "Routing confidence must be between "
             "0.0 and 1.0."
+        )
+
+    reason = raw_decision.get("reason")
+
+    if not isinstance(reason, str):
+        reason = ""
+
+    if isinstance(skill_name, str) and skill_name in NO_ROUTE_SKILLS:
+        return RouteDecision(
+            skill=skill_name,
+            confidence=float(confidence),
+            variables={},
+            missing_variables=[],
+            reason=reason or (
+                "Could you clarify what you want GHOST to do?"
+                if skill_name == "clarification_needed"
+                else "GHOST does not currently support this task."
+            ),
+        )
+
+    if (
+        not isinstance(skill_name, str)
+        or skill_name not in available_skills
+    ):
+        return RouteDecision(
+            skill="unsupported_request",
+            confidence=0.0,
+            variables={},
+            missing_variables=[],
+            reason="No available GHOST capability matches this request.",
+        )
+
+    if confidence < MIN_ROUTING_CONFIDENCE:
+        return RouteDecision(
+            skill="clarification_needed",
+            confidence=float(confidence),
+            variables={},
+            missing_variables=[],
+            reason=(
+                "Could you clarify the specific task you want "
+                "GHOST to perform?"
+            ),
         )
 
     selected_skill = next(

@@ -379,6 +379,13 @@ function App() {
         response.route.skill,
       );
 
+      if (!response.routed) {
+        setOriginalRequest(null);
+        setMissingInputs({});
+        setSelectedSkill(null);
+        return;
+      }
+
       if (response.executed) {
         await loadTaskHistory();
       } else {
@@ -772,6 +779,24 @@ function App() {
         </section>
       )}
 
+
+      {route && (
+        route.skill === "unsupported_request" ||
+        route.skill === "clarification_needed"
+      ) && (
+        <section className="data-panel personal-response">
+          <h2>
+            {route.skill === "clarification_needed"
+              ? "Let's clarify your request"
+              : "GHOST cannot perform this task yet"}
+          </h2>
+          <p className="response-copy">{route.reason}</p>
+          <p className="response-note">
+            No workflow was executed.
+            Clarify or enter a supported request to continue.
+          </p>
+        </section>
+      )}
 
       {route
         && originalRequest
@@ -1234,9 +1259,10 @@ function App() {
               </span>
 
               <strong>
-                {route?.skill
-                  ?? selectedSkill?.name
-                  ?? "NONE"}
+                {route?.skill === "unsupported_request" ||
+                route?.skill === "clarification_needed"
+                  ? "NONE"
+                  : route?.skill ?? selectedSkill?.name ?? "NONE"}
               </strong>
             </div>
 
@@ -1270,7 +1296,9 @@ function App() {
               </strong>
             </div>
           </div>
-      {route && (
+      {route &&
+        route.skill !== "unsupported_request" &&
+        route.skill !== "clarification_needed" && (
         <section className="route-strip">
           <div>
             <span>

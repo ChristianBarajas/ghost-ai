@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from ghost.ai.router import route_request
+from ghost.ai.router import NO_ROUTE_SKILLS, route_request
 from ghost.api.learning import router as learning_router
 from ghost.memory.database import (
     create_task_record,
@@ -509,6 +509,20 @@ def run_agent(
                 f"GHOST could not route "
                 f"the request: {error}"
             ),
+        )
+
+    if decision.skill in NO_ROUTE_SKILLS:
+        return AgentRunResponse(
+            routed=False,
+            executed=False,
+            route=RouteResponse(
+                skill=decision.skill,
+                confidence=decision.confidence,
+                variables={},
+                missing_variables=[],
+                reason=decision.reason,
+            ),
+            task=None,
         )
 
     missing_variables = (

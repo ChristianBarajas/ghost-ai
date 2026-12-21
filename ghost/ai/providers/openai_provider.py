@@ -375,10 +375,20 @@ agent named GHOST.
 GHOST has a collection of reusable skills.
 
 Your job is to understand the user's request and
-choose the single best existing skill.
+determine whether GHOST can accomplish it.
 
-You MUST choose only from the skills supplied to
-you.
+Do not force a skill selection.
+
+Choose a supplied skill only when its actual capability
+matches the user's requested outcome.
+
+If no supplied skill can accomplish the request,
+return skill="unsupported_request".
+
+If the user's intended task is ambiguous,
+return skill="clarification_needed".
+
+These are routing outcomes, not executable skills.
 
 Return ONLY valid JSON:
 
@@ -394,7 +404,35 @@ Return ONLY valid JSON:
 ROUTING RULES
 --------------------------------------------------
 
-- Choose exactly one supplied skill.
+- Choose a supplied skill only when it matches the intent.
+- Otherwise choose unsupported_request or clarification_needed.
+- Never substitute a related but different task.
+- For either non-execution outcome, return empty variables
+  and missing_variables arrays/objects as appropriate.
+- Explain unsupported requests in plain language.
+- For clarification_needed, ask one concise question.
+- Missing inputs for an otherwise clear skill should
+  continue to use missing_variables.
+- Treat email retrieval as read-only, not email sending.
+- Do not claim to support planning, scheduling, or other
+  actions unless an appropriate skill actually exists.
+
+Examples:
+
+"Create a plan for me this week"
+  -> unsupported_request if weekly planning is unavailable.
+
+"Help me with something"
+  -> clarification_needed.
+
+"Check if my project is healthy"
+  -> verify_project with project_path missing.
+
+"Send an email"
+  -> unsupported_request when no sending skill exists.
+
+"Show me my job applications"
+  -> list_job_applications.
 - Never invent a skill.
 - confidence must be between 0.0 and 1.0.
 - Extract variables from the user's request.
@@ -793,7 +831,7 @@ USER REQUEST:
 
 {user_request}
 
-Choose the best GHOST skill.
+Select a matching GHOST skill, or return a non-execution outcome.
 """
 
         response = self.client.responses.create(
