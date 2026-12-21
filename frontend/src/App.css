@@ -2251,3 +2251,63 @@
   .response-heading > div:first-child { max-width: 100%; }
 }
 @media (max-width: 480px) { .technical-panels { grid-template-columns: 1fr; } .personal-response { padding: 14px; } }
+
+.application-review {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin-top: 16px;
+  border: 1px solid var(--ghost-line-hot);
+  border-radius: 10px;
+  background: #10181e;
+}
+
+.application-review h4 { margin: 0; }
+
+.application-review label {
+  display: grid;
+  gap: 5px;
+  color: #a8b9c5;
+  font-size: 12px;
+}
+
+.application-review input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px;
+  background: #090e12;
+  border: 1px solid #344650;
+  border-radius: 6px;
+  color: #dbeaf3;
+  color-scheme: dark;
+  font: inherit;
+}
+
+.review-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.review-actions button {
+  flex: 1;
+  min-height: 40px;
+  padding: 10px;
+  border: 1px solid #344650;
+  border-radius: 6px;
+  background: #18242c;
+  color: #c8dce8;
+  font: inherit;
+  cursor: pointer;
+}
+
+.review-actions button[type="submit"] {
+  background: #b5d9f1;
+  color: #0b1015;
+  font-weight: 600;
+}
+
+.review-actions button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}

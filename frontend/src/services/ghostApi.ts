@@ -174,3 +174,32 @@ export async function verifyGhostProject(
 
   return response.json();
 }
+
+
+export async function importGhostApplication(payload: {
+  company: string;
+  role: string;
+  applied_at: string;
+  approved: true;
+}): Promise<{ created: boolean }> {
+  const response = await fetch(
+    API_BASE_URL + "/api/job-applications/import",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+
+    throw new Error(
+      typeof body?.detail === "string"
+        ? body.detail
+        : "Application import failed.",
+    );
+  }
+
+  return response.json();
+}

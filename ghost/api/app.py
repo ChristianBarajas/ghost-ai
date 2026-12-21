@@ -14,6 +14,7 @@ from ghost.memory.database import (
     update_task_record,
 )
 from ghost.models.skill import Skill
+from ghost.skills.application_import import import_application
 from ghost.skills.gmail import GMAIL_SKILLS
 from ghost.skills.executor import (
     run_skill as run_ghost_skill,
@@ -774,3 +775,29 @@ def get_task(
 )
 def list_tasks():
     return list_task_records()
+
+
+class ApplicationImportRequest(BaseModel):
+    company: str = Field(min_length=1, max_length=200)
+    role: str = Field(min_length=1, max_length=250)
+    applied_at: str
+    approved: bool = Field(strict=True)
+
+
+@app.post("/api/job-applications/import")
+def approve_application_import(request: ApplicationImportRequest):
+    if request.approved is not True:
+        raise HTTPException(
+            status_code=400,
+            detail="Explicit approval is required.",
+        )
+
+    try:
+        return import_application(
+            request.company, request.role, request.applied_at
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400, detail=str(error)
+        ) from None

@@ -14,6 +14,7 @@ import {
   continueGhostAgent,
   getGhostSkills,
   getGhostTasks,
+  importGhostApplication,
   runGhostAgent,
 } from "./services/ghostApi";
 
@@ -99,6 +100,87 @@ function ApplicationList({ items }: { items: unknown }) {
   ))}</div>;
 }
 
+function ApplicationImportReview({ email }: { email: ResultRecord }) {
+  const [company, setCompany] = useState(displayValue(email.company));
+  const [role, setRole] = useState(displayValue(email.role));
+  const [appliedAt, setAppliedAt] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function approve(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (saving || finished) return;
+
+    setSaving(true);
+    setMessage("");
+
+    try {
+      const result = await importGhostApplication({
+        company: company.trim(),
+        role: role.trim(),
+        applied_at: appliedAt,
+        approved: true,
+      });
+
+      setMessage(result.created
+        ? "Application saved to GHOST memory."
+        : "Matching application already exists. No changes made.");
+
+      setFinished(true);
+
+    } catch (error) {
+      setMessage(error instanceof Error
+        ? error.message : "Import failed.");
+
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (finished) return <p role="status" className="response-note">{message}</p>;
+
+  return <form className="application-review" onSubmit={approve}>
+    <h4>Review application before saving</h4>
+
+    <label>Company
+      <input required maxLength={200} disabled={saving}
+        value={company} onChange={(e) => setCompany(e.target.value)}/>
+    </label>
+
+    <label>Job title
+      <input required maxLength={250} disabled={saving}
+        value={role} onChange={(e) => setRole(e.target.value)}/>
+    </label>
+
+    <label>Actual application date
+      <input required type="date" disabled={saving}
+        value={appliedAt} onChange={(e) => setAppliedAt(e.target.value)}/>
+    </label>
+
+    <p className="response-note">
+      Email date: {displayValue(email.email_date) || "Unknown"}.
+      Confirm when you actually applied.
+    </p>
+
+    <div className="review-actions">
+      <button type="button" disabled={saving} onClick={() => {
+        setMessage("Dismissed for this review.");
+        setFinished(true);
+      }}>Dismiss</button>
+
+      <button type="submit" disabled={saving || !company.trim()
+        || !role.trim() || !appliedAt}>
+        {saving ? "Saving..." : "Approve & save"}
+      </button>
+    </div>
+
+    {message && <p role="status">{message}</p>}
+  </form>;
+}
+
+
 function GmailResult({ task }: { task: GhostTask }) {
   const result = asRecord(task.result);
   if (!result) return <p>Email results unavailable.</p>;
@@ -162,6 +244,9 @@ function GmailResult({ task }: { task: GhostTask }) {
             )}
             <p className="response-copy">{displayValue(email.sender)}</p>
             <p className="response-note">{displayValue(email.date)}</p>
+            {email.category === "application_confirmation" && (
+              <ApplicationImportReview email={email}/>
+            )}
           </article>
         )}
       </div>
@@ -174,7 +259,7 @@ function GmailResult({ task }: { task: GhostTask }) {
 
 function PersonalResult({ task }: { task: GhostTask }) {
   if (task.provider === "gmail") {
-    return <GmailResult task={task}/>;
+    return <GmailResult key={task.task_id} task={task}/>;
   }
 
   const result = asRecord(task.result);
