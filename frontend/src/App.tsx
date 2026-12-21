@@ -131,7 +131,35 @@ function GmailResult({ task }: { task: GhostTask }) {
         {emails.map((email, index) =>
           <article className="application-card"
             key={displayValue(email.id) || index}>
+            {displayValue(email.category) && (
+              <strong className="response-note">
+                {displayValue(email.category)
+                  .replace(/_/g, " ")
+                  .toUpperCase()}
+              </strong>
+            )}
             <h3>{displayValue(email.subject)}</h3>
+            {displayValue(email.company) && (
+              <p className="response-copy">
+                Company: {displayValue(email.company)}
+              </p>
+            )}
+            {displayValue(email.role) && (
+              <p className="response-copy">
+                Role: {displayValue(email.role)}
+              </p>
+            )}
+            {displayValue(email.suggested_status) && (
+              <p className="response-note">
+                Suggested status: {displayValue(email.suggested_status)}
+                {" — review required"}
+              </p>
+            )}
+            {displayValue(email.classification_reason) && (
+              <p className="response-note">
+                {displayValue(email.classification_reason)}
+              </p>
+            )}
             <p className="response-copy">{displayValue(email.sender)}</p>
             <p className="response-note">{displayValue(email.date)}</p>
           </article>

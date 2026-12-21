@@ -138,7 +138,12 @@ def run_gmail_skill(skill_name, variables):
         result = search_emails(variables.get("gmail_query"))
 
     elif skill_name == "discover_job_applications":
+        from ghost.skills.email_intelligence import classify_job_emails
+
         result = search_emails(JOB_QUERY)
+        result["emails"] = classify_job_emails(
+            result["emails"]
+        )
 
     else:
         raise ValueError("Unsupported Gmail skill.")
