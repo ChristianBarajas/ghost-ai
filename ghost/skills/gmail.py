@@ -145,6 +145,13 @@ def run_gmail_skill(skill_name, variables):
             result["emails"]
         )
 
+        from ghost.skills.job_applications import list_applications
+
+        result["existing_applications"] = [
+            {"company": item["company"], "role": item["role"]}
+            for item in list_applications()
+        ]
+
     else:
         raise ValueError("Unsupported Gmail skill.")
 

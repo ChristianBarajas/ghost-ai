@@ -14,7 +14,7 @@ from ghost.memory.database import (
     update_task_record,
 )
 from ghost.models.skill import Skill
-from ghost.skills.application_import import import_application
+from ghost.skills.application_import import import_application, import_applications
 from ghost.skills.gmail import GMAIL_SKILLS
 from ghost.skills.executor import (
     run_skill as run_ghost_skill,
@@ -801,3 +801,40 @@ def approve_application_import(request: ApplicationImportRequest):
         raise HTTPException(
             status_code=400, detail=str(error)
         ) from None
+
+
+class BatchApplicationItem(BaseModel):
+    company: str = Field(min_length=1, max_length=200)
+    role: str = Field(min_length=1, max_length=250)
+    applied_at: str
+
+
+class BatchApplicationRequest(BaseModel):
+    applications: List[BatchApplicationItem] = Field(min_length=1, max_length=100)
+    approved: bool = Field(strict=True)
+
+
+@app.post("/api/job-applications/import-batch")
+def approve_application_batch(request: BatchApplicationRequest):
+    if request.approved is not True:
+        raise HTTPException(
+            status_code=400,
+            detail="Explicit approval is required.",
+        )
+
+    try:
+        results = import_applications([
+            item.model_dump() for item in request.applications
+        ])
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        ) from None
+
+    created = sum(item["created"] for item in results)
+
+    return {
+        "created": created,
+        "duplicates": len(results) - created,
+    }

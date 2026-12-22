@@ -14,7 +14,7 @@ import {
   continueGhostAgent,
   getGhostSkills,
   getGhostTasks,
-  importGhostApplication,
+  importGhostApplications,
   runGhostAgent,
 } from "./services/ghostApi";
 
@@ -100,84 +100,187 @@ function ApplicationList({ items }: { items: unknown }) {
   ))}</div>;
 }
 
-function ApplicationImportReview({ email }: { email: ResultRecord }) {
-  const [company, setCompany] = useState(displayValue(email.company));
-  const [role, setRole] = useState(displayValue(email.role));
-  const [appliedAt, setAppliedAt] = useState("");
+function applicationIdentity(company: string, role: string) {
+  return JSON.stringify([company, role].map(
+    (value) => value.trim().split(/\s+/).join(" ").toLowerCase()
+  ));
+}
+
+function BulkApplicationReview({ emails, existing }: {
+  emails: ResultRecord[];
+  existing: unknown;
+}) {
+  const [rows, setRows] = useState(() => emails.map((email) => ({
+    email,
+    company: displayValue(email.company),
+    role: displayValue(email.role),
+    applied_at: displayValue(email.email_date),
+    selected: false,
+    done: false,
+  })));
+
   const [saving, setSaving] = useState(false);
-  const [finished, setFinished] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function approve(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const known = new Set(
+    (Array.isArray(existing) ? existing : []).map((item: unknown) => {
+      const record = asRecord(item);
 
-    if (saving || finished) return;
+      return applicationIdentity(
+        displayValue(record?.company), displayValue(record?.role)
+      );
+    })
+  );
+
+  const ready = (row: typeof rows[number]) =>
+    !row.done && Boolean(row.company.trim() && row.role.trim() && row.applied_at)
+    && !known.has(applicationIdentity(row.company, row.role));
+
+  const selected = rows.filter((row) => row.selected && ready(row));
+  const countReady = rows.filter(ready).length;
+
+  function change(index: number, value: Partial<typeof rows[number]>) {
+    setRows((previous) => previous.map((row, i) =>
+      i === index ? { ...row, ...value } : row
+    ));
+  }
+
+  function selectReady() {
+    const seen = new Set<string>();
+
+    setRows(rows.map((row) => {
+      const key = applicationIdentity(row.company, row.role);
+      const selected = ready(row) && !seen.has(key);
+
+      if (selected) seen.add(key);
+
+      return { ...row, selected };
+    }));
+  }
+
+  async function save() {
+    if (saving || !selected.length) return;
 
     setSaving(true);
     setMessage("");
 
     try {
-      const result = await importGhostApplication({
-        company: company.trim(),
-        role: role.trim(),
-        applied_at: appliedAt,
-        approved: true,
-      });
+      const result = await importGhostApplications(selected.map((row) => ({
+        company: row.company.trim(),
+        role: row.role.trim(),
+        applied_at: row.applied_at,
+      })));
 
-      setMessage(result.created
-        ? "Application saved to GHOST memory."
-        : "Matching application already exists. No changes made.");
+      setRows((previous) => previous.map((row) =>
+        row.selected && ready(row)
+          ? { ...row, done: true, selected: false } : row
+      ));
 
-      setFinished(true);
+      setMessage(`Saved ${result.created} applications; skipped ${result.duplicates} duplicates.`);
 
     } catch (error) {
-      setMessage(error instanceof Error
-        ? error.message : "Import failed.");
+      setMessage(error instanceof Error ? error.message : "Import failed.");
 
     } finally {
       setSaving(false);
     }
   }
 
-  if (finished) return <p role="status" className="response-note">{message}</p>;
+  return <section className="application-review">
+    <h3>Review discovered applications</h3>
 
-  return <form className="application-review" onSubmit={approve}>
-    <h4>Review application before saving</h4>
-
-    <label>Company
-      <input required maxLength={200} disabled={saving}
-        value={company} onChange={(e) => setCompany(e.target.value)}/>
-    </label>
-
-    <label>Job title
-      <input required maxLength={250} disabled={saving}
-        value={role} onChange={(e) => setRole(e.target.value)}/>
-    </label>
-
-    <label>Actual application date
-      <input required type="date" disabled={saving}
-        value={appliedAt} onChange={(e) => setAppliedAt(e.target.value)}/>
-    </label>
-
-    <p className="response-note">
-      Email date: {displayValue(email.email_date) || "Unknown"}.
-      Confirm when you actually applied.
+    <p>
+      {rows.length} candidate emails ·
+      {countReady} ready for review ·
+      {selected.length} selected
     </p>
 
-    <div className="review-actions">
-      <button type="button" disabled={saving} onClick={() => {
-        setMessage("Dismissed for this review.");
-        setFinished(true);
-      }}>Dismiss</button>
+    <p className="response-note">
+      Dates are suggested from email receipt. Correct them if needed.
+      By approving, you confirm the company, role and application date.
+      Already recorded matches are excluded. Incomplete rows need your input.
+    </p>
 
-      <button type="submit" disabled={saving || !company.trim()
-        || !role.trim() || !appliedAt}>
-        {saving ? "Saving..." : "Approve & save"}
+    {rows.map((row, index) => {
+      const duplicate = known.has(applicationIdentity(row.company, row.role));
+
+      return <article key={displayValue(row.email.id) || index} className="application-card bulk-row">
+
+        <details>
+          <summary>{displayValue(row.email.subject)}</summary>
+          <p>{displayValue(row.email.sender)}</p>
+          <p>{displayValue(row.email.date)}</p>
+        </details>
+
+        <div className="bulk-fields">
+
+          <label>Company
+            <input value={row.company} maxLength={200}
+              disabled={saving || row.done}
+              onChange={(e) => change(index, {
+                company: e.target.value, selected: false
+              })}/>
+          </label>
+
+          <label>Job title
+            <input value={row.role} maxLength={250}
+              disabled={saving || row.done}
+              onChange={(e) => change(index, {
+                role: e.target.value, selected: false
+              })}/>
+          </label>
+
+          <label>Application date
+            <input type="date" value={row.applied_at}
+              disabled={saving || row.done}
+              onChange={(e) => change(index, {
+                applied_at: e.target.value, selected: false
+              })}/>
+          </label>
+
+          <label className="bulk-choice">
+            <input type="checkbox"
+              checked={row.selected && ready(row)}
+              disabled={saving || !ready(row)}
+              onChange={(e) => change(index, {
+                selected: e.target.checked
+              })}/>
+
+            {row.done ? "Processed" : duplicate ? "Already recorded"
+              : ready(row) ? "Include" : "Missing details"}
+          </label>
+
+        </div>
+      </article>;
+    })}
+
+    <div className="review-actions">
+
+      <button type="button"
+        disabled={saving || !countReady}
+        onClick={selectReady}>
+        Select complete new records
       </button>
+
+      <button type="button"
+        disabled={saving}
+        onClick={() => setRows(rows.map((row) => ({
+          ...row, selected: false
+        })))}>
+        Clear selection
+      </button>
+
+      <button type="button" className="bulk-save"
+        disabled={saving || !selected.length}
+        onClick={save}>
+        {saving ? "Saving..." : `Approve & save ${selected.length}`}
+      </button>
+
     </div>
 
     {message && <p role="status">{message}</p>}
-  </form>;
+
+  </section>;
 }
 
 
@@ -190,6 +293,14 @@ function GmailResult({ task }: { task: GhostTask }) {
         (email): email is ResultRecord => email !== null
       )
     : null;
+
+  const confirmations = (emails || []).filter(
+    (email) => email.category === "application_confirmation"
+  );
+
+  const otherEmails = (emails || []).filter(
+    (email) => email.category !== "application_confirmation"
+  );
 
   return <>
     <h2>{task.skill === "discover_job_applications"
@@ -206,11 +317,17 @@ function GmailResult({ task }: { task: GhostTask }) {
         Candidate emails from the last 90 days.
         Review them before assigning application statuses.
       </p>}
+    {confirmations.length > 0 && (
+      <BulkApplicationReview
+        emails={confirmations}
+        existing={result.existing_applications}
+      />
+    )}
     {emails === null ? <p className="response-note">
       Email details are not retained in execution history.
     </p> : emails.length === 0 ? <p>No matching emails found.</p> :
       <div className="application-list">
-        {emails.map((email, index) =>
+        {otherEmails.map((email, index) =>
           <article className="application-card"
             key={displayValue(email.id) || index}>
             {displayValue(email.category) && (
@@ -244,9 +361,7 @@ function GmailResult({ task }: { task: GhostTask }) {
             )}
             <p className="response-copy">{displayValue(email.sender)}</p>
             <p className="response-note">{displayValue(email.date)}</p>
-            {email.category === "application_confirmation" && (
-              <ApplicationImportReview email={email}/>
-            )}
+
           </article>
         )}
       </div>

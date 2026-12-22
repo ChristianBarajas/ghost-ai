@@ -2311,3 +2311,48 @@
   opacity: .4;
   cursor: not-allowed;
 }
+
+.bulk-row {
+  display: grid;
+  gap: 10px;
+}
+
+.bulk-row summary {
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.bulk-fields {
+  display: grid;
+  grid-template-columns:
+    minmax(0,1fr)
+    minmax(0,1fr)
+    minmax(0,150px)
+    auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.bulk-fields .bulk-choice {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-height: 40px;
+}
+
+.bulk-choice input {
+  width: auto;
+  accent-color: #b5d9f1;
+}
+
+.review-actions .bulk-save {
+  background: #b5d9f1;
+  color: #0b1015;
+  font-weight: 600;
+}
+
+@media (max-width: 800px) {
+  .bulk-fields {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}

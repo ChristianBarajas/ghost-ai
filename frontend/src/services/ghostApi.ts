@@ -203,3 +203,25 @@ export async function importGhostApplication(payload: {
 
   return response.json();
 }
+
+
+export async function importGhostApplications(applications: {
+  company: string;
+  role: string;
+  applied_at: string;
+}[]): Promise<{ created: number; duplicates: number }> {
+  const response = await fetch(API_BASE_URL + "/api/job-applications/import-batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ applications, approved: true }),
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+
+    throw new Error(typeof body?.detail === "string"
+      ? body.detail : "Batch import failed.");
+  }
+
+  return response.json();
+}

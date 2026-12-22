@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from ghost.skills.application_import import import_application
+from ghost.skills.application_import import import_application, import_applications
 from ghost.skills.job_applications import list_applications, track_application
 
 
@@ -54,3 +54,44 @@ class ApplicationImportTests(unittest.TestCase):
         import_application("Example", "Backend", "2026-01-01")
         import_application("Example", "Frontend", "2026-01-01")
         self.assertEqual(len(list_applications()), 2)
+
+    def test_bulk_deduplication(self):
+        rows = [
+            {"company": "Example", "role": "Engineer", "applied_at": "2026-01-01"},
+            {"company": " example ", "role": "ENGINEER", "applied_at": "2026-01-02"},
+            {"company": "Other", "role": "Engineer", "applied_at": "2026-01-01"},
+        ]
+
+        result = import_applications(rows)
+
+        self.assertEqual(
+            [r["created"] for r in result],
+            [True, False, True],
+        )
+
+        self.assertEqual(len(list_applications()), 2)
+
+    def test_invalid_batch_writes_nothing(self):
+        with self.assertRaises(ValueError):
+            import_applications([
+                {"company": "Valid", "role": "Engineer", "applied_at": "2026-01-01"},
+                {"company": "Invalid", "role": "Engineer", "applied_at": "invalid"},
+            ])
+
+        self.assertEqual(list_applications(), [])
+
+    def test_batch_preserves_existing_status(self):
+        track_application(
+            "Example", "Engineer",
+            status="interview",
+            applied_at="2026-01-01",
+        )
+
+        results = import_applications([
+            {"company": "Example", "role": "Engineer", "applied_at": "2026-01-02"},
+            {"company": "New", "role": "Engineer", "applied_at": "2026-01-01"},
+        ])
+
+        self.assertFalse(results[0]["created"])
+        self.assertEqual(results[0]["application"]["status"], "interview")
+        self.assertTrue(results[1]["created"])
