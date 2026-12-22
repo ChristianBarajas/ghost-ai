@@ -18,6 +18,7 @@ GMAIL_SKILLS = {
 }
 
 MAX_RESULTS = 20
+JOB_SCAN_LIMIT = 60
 
 JOB_QUERY = (
     'newer_than:90d '
@@ -65,7 +66,7 @@ def get_gmail_service():
     )
 
 
-def search_emails(query):
+def search_emails(query, *, discovery=False):
     if not isinstance(query, str) or not query.strip():
         raise ValueError("A Gmail search query is required.")
 
@@ -76,42 +77,91 @@ def search_emails(query):
         service = get_gmail_service()
         messages_api = service.users().messages()
 
-        response = messages_api.list(
-            userId="me",
-            q=query.strip(),
-            maxResults=MAX_RESULTS,
-            includeSpamTrash=False,
-            fields="messages(id),nextPageToken",
-        ).execute()
+        from ghost.skills.email_body import message_text, enrich_email
+
+        limit = JOB_SCAN_LIMIT if discovery else MAX_RESULTS
+        items = []
+        seen = set()
+        token = None
+
+        for _ in range(3 if discovery else 1):
+            options = {
+                "userId": "me",
+                "q": query.strip(),
+                "maxResults": min(20, limit - len(items)),
+                "includeSpamTrash": False,
+                "fields": "messages(id),nextPageToken",
+            }
+
+            if token:
+                options["pageToken"] = token
+
+            response = messages_api.list(**options).execute()
+
+            for item in response.get("messages", []):
+                if item["id"] not in seen:
+                    seen.add(item["id"])
+                    items.append(item)
+
+            token = response.get("nextPageToken")
+
+            if not token or len(items) >= limit:
+                break
 
         messages = []
 
-        for item in response.get("messages", []):
-            message = messages_api.get(
-                userId="me",
-                id=item["id"],
-                format="metadata",
-                metadataHeaders=["From", "Subject", "Date"],
-                fields="id,payload(headers(name,value))",
-            ).execute()
+        local_ai = None
+
+        if discovery:
+            from ghost.skills.local_intelligence import (
+                LocalEmailIntelligence,
+            )
+
+            local_ai = LocalEmailIntelligence()
+
+        for item in items:
+            options = {"userId": "me", "id": item["id"]}
+
+            if discovery:
+                options.update(format="full", fields="id,payload")
+
+            else:
+                options.update(
+                    format="metadata",
+                    metadataHeaders=["From", "Subject", "Date"],
+                    fields="id,payload(headers(name,value))",
+                )
+
+            message = messages_api.get(**options).execute()
 
             headers = {
                 header["name"].lower(): header["value"]
                 for header in message.get("payload", {}).get("headers", [])
             }
 
-            messages.append({
+            email = {
                 "id": message["id"],
                 "subject": headers.get("subject", "(No subject)"),
                 "sender": headers.get("from", "Unknown sender"),
                 "date": headers.get("date", ""),
-            })
+            }
+
+            if discovery:
+                body = message_text(
+                    message.get("payload", {})
+                )
+
+                email = enrich_email(email, body)
+
+                email = local_ai.enrich(email, body)
+
+            messages.append(email)
 
         return {
             "emails": messages,
             "count": len(messages),
-            "limit": MAX_RESULTS,
-            "has_more": bool(response.get("nextPageToken")),
+            "limit": limit,
+            "has_more": bool(token),
         }
 
     except GmailConnectionError:
@@ -138,12 +188,7 @@ def run_gmail_skill(skill_name, variables):
         result = search_emails(variables.get("gmail_query"))
 
     elif skill_name == "discover_job_applications":
-        from ghost.skills.email_intelligence import classify_job_emails
-
-        result = search_emails(JOB_QUERY)
-        result["emails"] = classify_job_emails(
-            result["emails"]
-        )
+        result = search_emails(JOB_QUERY, discovery=True)
 
         from ghost.skills.job_applications import list_applications
 

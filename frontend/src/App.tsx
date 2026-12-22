@@ -210,6 +210,10 @@ function BulkApplicationReview({ emails, existing }: {
           <summary>{displayValue(row.email.subject)}</summary>
           <p>{displayValue(row.email.sender)}</p>
           <p>{displayValue(row.email.date)}</p>
+          <p>{displayValue(row.email.classification_reason)}</p>
+          {displayValue(row.email.requisition) && (
+            <p>Requisition: {displayValue(row.email.requisition)}</p>
+          )}
         </details>
 
         <div className="bulk-fields">
@@ -310,7 +314,7 @@ function GmailResult({ task }: { task: GhostTask }) {
       {displayValue(result.count)} matching messages retrieved.
     </p>
     {result.has_more === true && <p className="response-note">
-      More matching messages are available. This run is limited to 20.
+      More matching messages are available. Scan limit: {displayValue(result.limit)}.
     </p>}
     {task.skill === "discover_job_applications" &&
       <p className="response-note">
